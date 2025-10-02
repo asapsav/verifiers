@@ -274,7 +274,15 @@ class Environment(ABC):
                 )
                 return response
         except Exception as e:
-            self.logger.error(f"Error getting model response: {e} \n\nExiting...")
+            # Enhanced error handling for API calls
+            error_msg = f"API Error in get_model_response: {type(e).__name__}: {e}"
+            if hasattr(e, 'status_code'):
+                error_msg += f" (Status: {e.status_code})"
+            if hasattr(e, 'response') and hasattr(e.response, 'text'):
+                error_msg += f" (Response: {e.response.text})"
+            
+            self.logger.error(error_msg)
+            print(f"ERROR: {error_msg}")  # Also print to stdout for visibility
             raise e
 
     @abstractmethod
@@ -355,9 +363,20 @@ class Environment(ABC):
                 )
                 for prompt, answer, task, info in zip(prompts, answers, tasks, infos)
             ]
-        return await tqdm_asyncio.gather(
-            *rollout_tasks, total=len(prompts), desc=f"Running {len(prompts)} rollouts"
-        )
+        try:
+            return await tqdm_asyncio.gather(
+                *rollout_tasks, total=len(prompts), desc=f"Running {len(prompts)} rollouts"
+            )
+        except Exception as e:
+            # Enhanced error handling for concurrent API calls
+            error_msg = f"Error in run_rollouts: {type(e).__name__}: {e}"
+            if hasattr(e, 'status_code'):
+                error_msg += f" (Status: {e.status_code})"
+            if hasattr(e, 'response') and hasattr(e.response, 'text'):
+                error_msg += f" (Response: {e.response.text})"
+            
+            print(f"ERROR: {error_msg}")  # Print to stdout for visibility
+            raise e
 
     async def a_generate(
         self,
@@ -602,6 +621,13 @@ class Environment(ABC):
             return loop.run_until_complete(coro)
         except RuntimeError:
             pass
+        except Exception as e:
+            # Enhanced error handling for event loop execution
+            error_msg = f"Error in existing event loop: {type(e).__name__}: {e}"
+            if hasattr(e, 'status_code'):
+                error_msg += f" (Status: {e.status_code})"
+            print(f"ERROR: {error_msg}")
+            raise e
 
         # script case: create new loop and executor
         executor = ThreadPoolExecutor(max_workers=self.max_workers)
@@ -610,6 +636,13 @@ class Environment(ABC):
             loop.set_default_executor(executor)
             asyncio.set_event_loop(loop)
             return loop.run_until_complete(coro)
+        except Exception as e:
+            # Enhanced error handling for new event loop execution
+            error_msg = f"Error in new event loop: {type(e).__name__}: {e}"
+            if hasattr(e, 'status_code'):
+                error_msg += f" (Status: {e.status_code})"
+            print(f"ERROR: {error_msg}")
+            raise e
         finally:
             loop.close()
             asyncio.set_event_loop(None)
